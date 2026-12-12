@@ -1,0 +1,6 @@
+# Python deps for Task 5 (CarRacing + SB3 half).
+# Python 3.11-3.14. Torch is provided by your system install (2.14.0+cu130).
+gymnasium[box2d]==1.4.0
+stable-baselines3[extra]==2.9.2
+tensorboard==2.22.0
+# box2d-py needs a working `swig` on PATH at build time (see README).

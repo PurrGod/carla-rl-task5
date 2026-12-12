@@ -1,0 +1,8 @@
+# Large / generated artifacts (not committed)
+tb/
+tensorboard_carla/
+*.zip
+*.pt
+*.log
+__pycache__/
+.venv/

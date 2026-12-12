@@ -1,0 +1,81 @@
+diff --git a/gym_carla/envs/carla_env.py b/gym_carla/envs/carla_env.py
+index 1add972..f402321 100644
+--- a/gym_carla/envs/carla_env.py
++++ b/gym_carla/envs/carla_env.py
+@@ -195,7 +195,8 @@ class CarlaEnv(gym.Env):
+       params['continuous_steer_range'][0]]), np.array([params['continuous_accel_range'][1],
+       params['continuous_steer_range'][1]]), dtype=np.float32)  # acc, steer
+ 
+-    self.observation_space = spaces.Box(low=0, high=255, shape=(786532,), dtype=np.float32)
++    obs_dim = 4 * self.obs_size * self.obs_size * 3 + 100  # 4 cameras + turn(50) + dist(50)
++    self.observation_space = spaces.Box(low=0, high=255, shape=(obs_dim,), dtype=np.float32)
+ 
+     # Connect to carla server and get world object
+     print('connecting to Carla server...')
+@@ -364,29 +365,12 @@ class CarlaEnv(gym.Env):
+         self.collision_hist.pop(0)
+     self.collision_hist = []
+ 
+-    # Add lidar sensor
+-    self.lidar_sensor = self.world.spawn_actor(self.lidar_bp, self.lidar_trans, attach_to=self.ego)
++    # LOCAL FIX: the 64-channel lidar is never used in the observation
++    # (`lidar_img` is a zeros array; the observation is the 4 cameras). But its
++    # listener rebuilt an Open3D point cloud every tick, which dominated the
++    # per-step cost (~2 FPS). Skip spawning it entirely.
++    self.lidar_sensor = None
+     self.point_list = o3d.geometry.PointCloud()
+-    self.lidar_sensor.listen(lambda data: get_lidar_data(data, self.point_list))
+-    def get_lidar_data(point_cloud, point_list):
+-      data = np.copy(np.frombuffer(point_cloud.raw_data, dtype=np.dtype('f4')))
+-      data = np.reshape(data, (int(data.shape[0] / 4), 4))
+-
+-      # Isolate the intensity and compute a color for it
+-      intensity = data[:, -1]
+-      intensity_col = 1.0 - np.log(intensity) / np.log(np.exp(-0.004 * 100))
+-      int_color = np.c_[
+-          np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 0]),
+-          np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 1]),
+-          np.interp(intensity_col, VID_RANGE, VIRIDIS[:, 2])]
+-
+-      # Isolate the 3D data
+-      points = data[:, :-1]
+-
+-      points[:, :1] = -points[:, :1]
+-
+-      point_list.points = o3d.utility.Vector3dVector(points)
+-      point_list.colors = o3d.utility.Vector3dVector(int_color)
+ 
+     def run_open3d():
+       # self.vis = o3d.visualization.Visualizer()
+@@ -721,11 +705,9 @@ class CarlaEnv(gym.Env):
+     # birdeye_surface = rgb_to_display_surface(birdeye, self.display_size)
+     # self.display.blit(birdeye_surface, (0, 0))
+ 
+-    img = Image.open("lidar_temp_img.png")
+-    self.lidar_img = np.array(img)
+-    lidar_arr = np.zeros((1, self.obs_size, self.obs_size, 3))
+-    lidar_arr = lidar_arr.astype(np.float32)
+-    lidar_arr[0] = resize(self.lidar_img, (self.obs_size, self.obs_size, 3)) * 255
++    # The lidar temp image is vestigial: its writer is commented out and the
++    # lidar is not part of the returned observation. Avoid the file dependency.
++    self.lidar_img = np.zeros((self.obs_size, self.obs_size, 3), dtype=np.uint8)
+     # lidar_surface = rgb_to_display_surface(lidar_arr[0], self.display_size)
+     # self.display.blit(lidar_surface, (self.display_size * 1, 0))
+ 
+diff --git a/setup.py b/setup.py
+index 6fc5b36..0fc6b49 100644
+--- a/setup.py
++++ b/setup.py
+@@ -1,7 +1,8 @@
+-from setuptools import setup
++from setuptools import setup, find_packages
+ 
+ setup(name='gym_carla',
+       version='0.0.1',
+-      install_requires=['gym', 'pygame'],
+-      py_modules=[]
+-)
++      packages=find_packages(),
++      install_requires=['gymnasium', 'pygame', 'numpy', 'matplotlib',
++                        'open3d', 'scikit-image', 'Pillow', 'carla'],
++      )
