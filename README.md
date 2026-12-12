@@ -1,6 +1,6 @@
 # Task 5: Benchmark RL Algorithms
 
-**Cruz-ID:** `<your-cruz-id>` · **Repo:** https://github.com/PurrGod/carla-rl-task5
+**Cruz-ID:** `snidaman` · **Repo:** https://github.com/PurrGod/carla-rl-task5
 
 Two runs, two environments. Because this is a master's project, the CarRacing
 algorithm is **implemented from scratch** (no RL library); CARLA Gym uses the
